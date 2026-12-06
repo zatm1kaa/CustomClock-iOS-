@@ -1,11 +1,12 @@
 import SwiftUI
 import UIKit
 
-struct OverlappingClockView: View {
+struct OverlappingDigitsRow: View {
     let date: Date
-    let settings: ClockSettings
-    let backgroundImage: UIImage?
-    var includeBackground: Bool = true
+    let fontSize: CGFloat
+    let opacity: Double
+    let overlap: Double
+    let use24Hour: Bool
 
     private static let formatter24: DateFormatter = {
         let formatter = DateFormatter()
@@ -22,7 +23,7 @@ struct OverlappingClockView: View {
     }()
 
     private var digitCharacters: [String] {
-        let formatter = settings.use24Hour ? Self.formatter24 : Self.formatter12
+        let formatter = use24Hour ? Self.formatter24 : Self.formatter12
         let raw = formatter.string(from: date)
         let chars = raw.map { String($0) }
         if chars.count == 4 {
@@ -32,53 +33,28 @@ struct OverlappingClockView: View {
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            let width = geometry.size.width
-            let height = geometry.size.height
-            let fontSize = min(height * 0.90, width * 0.31) * CGFloat(settings.fontScale)
-            let negativeSpacing = -fontSize * CGFloat(settings.overlap)
-            let digits = digitCharacters
+        let negativeSpacing = -fontSize * CGFloat(overlap)
+        let digits = digitCharacters
 
-            ZStack {
-                if includeBackground {
-                    backgroundLayer
-                }
+        HStack(alignment: .center, spacing: negativeSpacing) {
+            digitText(digits[0], opacity: opacity * 0.85)
+                .zIndex(1)
 
-                HStack(alignment: .center, spacing: negativeSpacing) {
-                    digitText(digits[0], opacity: settings.opacity * 0.85, fontSize: fontSize)
-                        .zIndex(1)
+            digitText(digits[1], opacity: opacity)
+                .zIndex(2)
 
-                    digitText(digits[1], opacity: settings.opacity, fontSize: fontSize)
-                        .zIndex(2)
+            colonView
+                .zIndex(4)
 
-                    colonView(fontSize: fontSize)
-                        .zIndex(4)
+            digitText(digits[2], opacity: opacity * 0.85)
+                .zIndex(1)
 
-                    digitText(digits[2], opacity: settings.opacity * 0.85, fontSize: fontSize)
-                        .zIndex(1)
-
-                    digitText(digits[3], opacity: settings.opacity, fontSize: fontSize)
-                        .zIndex(2)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .frame(width: width, height: height)
-            .clipped()
+            digitText(digits[3], opacity: opacity)
+                .zIndex(2)
         }
     }
 
-    @ViewBuilder
-    private var backgroundLayer: some View {
-        if settings.backgroundMode == .wallpaper, let image = backgroundImage {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFill()
-        } else {
-            Color.black
-        }
-    }
-
-    private func digitText(_ text: String, opacity: Double, fontSize: CGFloat) -> some View {
+    private func digitText(_ text: String, opacity: Double) -> some View {
         Text(text)
             .font(.system(size: fontSize, weight: .black, design: .rounded))
             .foregroundStyle(Color.white.opacity(opacity))
@@ -86,10 +62,10 @@ struct OverlappingClockView: View {
             .fixedSize()
     }
 
-    private func colonView(fontSize: CGFloat) -> some View {
+    private var colonView: some View {
         let dotDiameter = fontSize * 0.21
         let dotSpacing = fontSize * 0.14
-        let dotOpacity = min(1.0, settings.opacity + 0.08)
+        let dotOpacity = min(1.0, opacity + 0.08)
 
         return VStack(spacing: dotSpacing) {
             colonDot(diameter: dotDiameter, opacity: dotOpacity)
@@ -112,5 +88,48 @@ struct OverlappingClockView: View {
             )
             .frame(width: diameter, height: diameter)
             .shadow(color: Color.black.opacity(0.32), radius: 5, x: 0, y: 2)
+    }
+}
+
+struct OverlappingClockView: View {
+    let date: Date
+    let settings: ClockSettings
+    let backgroundImage: UIImage?
+    var includeBackground: Bool = true
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            let height = geometry.size.height
+            let fontSize = min(height * 0.92, width * 0.43) * CGFloat(settings.fontScale)
+
+            ZStack {
+                if includeBackground {
+                    backgroundLayer
+                }
+
+                OverlappingDigitsRow(
+                    date: date,
+                    fontSize: fontSize,
+                    opacity: settings.opacity,
+                    overlap: settings.overlap,
+                    use24Hour: settings.use24Hour
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .frame(width: width, height: height)
+            .clipped()
+        }
+    }
+
+    @ViewBuilder
+    private var backgroundLayer: some View {
+        if settings.backgroundMode == .wallpaper, let image = backgroundImage {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+        } else {
+            Color.black
+        }
     }
 }

@@ -7,6 +7,9 @@ on:
       - master
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-ipa:
     runs-on: macos-15
@@ -31,7 +34,7 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_IDENTITY="" \
             AD_HOC_CODE_SIGNING_ALLOWED=YES \
             build
 
@@ -61,3 +64,16 @@ jobs:
           name: CarbonClock-ipa
           path: CarbonClock.ipa
           retention-days: 30
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest CarbonClock.ipa --clobber
+          else
+            gh release create latest CarbonClock.ipa \
+              --title "CarbonClock (Latest)" \
+              --notes "Актуальная сборка CarbonClock.ipa для iOS 17–27 (подходит и для бесплатного Apple ID, и для платных сертификатов)." \
+              --latest
+          fi

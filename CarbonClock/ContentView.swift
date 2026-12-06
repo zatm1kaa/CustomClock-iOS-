@@ -16,6 +16,7 @@ struct ContentView: View {
     @State private var uploadedWallpaperURL: String?
     @State private var uploadError: String?
     @State private var showFreeAppleIDDisclosure = false
+    @State private var previewKind = 0
 
     private let cardBackground = Color(white: 0.10)
     private let cardBorder = Color.white.opacity(0.08)
@@ -27,6 +28,7 @@ struct ContentView: View {
                     previewSection
                     backgroundSection
                     clockStyleSection
+                    dashboardSection
                     fineTuningSection
                     freeAppleIDSection
                     applySection
@@ -80,13 +82,40 @@ struct ContentView: View {
                     .background(Color.white.opacity(0.10), in: Capsule())
             }
 
+            Picker("Тип виджета", selection: $previewKind) {
+                Text("Часы").tag(0)
+                Text("Дашборд").tag(1)
+            }
+            .pickerStyle(.segmented)
+
             TimelineView(.periodic(from: .now, by: 1)) { context in
-                OverlappingClockView(
-                    date: context.date,
-                    settings: settings,
-                    backgroundImage: previewImage,
-                    includeBackground: true
-                )
+                if previewKind == 0 {
+                    OverlappingClockView(
+                        date: context.date,
+                        settings: settings,
+                        backgroundImage: previewImage,
+                        includeBackground: true
+                    )
+                } else {
+                    let previewCity = settings.weatherCity.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let sampleWeather = WeatherSnapshot(
+                        temperatureC: 4,
+                        apparentTempC: 2,
+                        weatherCode: 2,
+                        isDay: true,
+                        cityName: previewCity.isEmpty ? "Киев" : previewCity,
+                        fetchedAt: context.date
+                    )
+                    DashboardClockView(
+                        date: context.date,
+                        settings: settings,
+                        weather: sampleWeather,
+                        barMode: settings.dashboardBarMode,
+                        batteryPercent: liveBatteryPercent,
+                        backgroundImage: previewImage,
+                        includeBackground: true
+                    )
+                }
             }
             .aspectRatio(338.0 / 158.0, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -201,6 +230,42 @@ struct ContentView: View {
             Toggle("24-часовой формат", isOn: $settings.use24Hour)
                 .font(.subheadline)
                 .tint(.white)
+        }
+        .padding(16)
+        .background(cardBackground, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(cardBorder, lineWidth: 1)
+        )
+    }
+
+    private var dashboardSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Настройки Дашборда")
+                .font(.headline)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Город для погоды (Open-Meteo)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                TextField("Например: Киев, Варшава, Берлин", text: $settings.weatherCity)
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
+                    .padding(12)
+                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Нижняя полоса")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Picker("Нижняя полоса", selection: $settings.dashboardBarMode) {
+                    ForEach(ClockSettings.DashboardBarMode.allCases) { mode in
+                        Text(mode.title).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
         }
         .padding(16)
         .background(cardBackground, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -433,7 +498,13 @@ struct ContentView: View {
 
     // MARK: - Actions
 
+    private var liveBatteryPercent: Int? {
+        let level = UIDevice.current.batteryLevel
+        return level >= 0 ? Int((level * 100).rounded()) : 85
+    }
+
     private func loadInitialImages() {
+        UIDevice.current.isBatteryMonitoringEnabled = true
         previewImage = AppGroupResolver.loadCroppedImage(for: settings.selectedPosition)
         cachedOriginalImage = AppGroupResolver.loadOriginalWallpaper()
     }

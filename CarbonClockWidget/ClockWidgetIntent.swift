@@ -105,3 +105,73 @@ struct CarbonClockConfigIntent: WidgetConfigurationIntent {
     @Parameter(title: "24-часовой формат", default: true)
     var use24Hour: Bool
 }
+
+enum WidgetDashboardBarChoice: String, AppEnum {
+    case dayProgress
+    case yearProgress
+    case battery
+    case hidden
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation {
+        TypeDisplayRepresentation(name: "Нижняя полоса")
+    }
+
+    static var caseDisplayRepresentations: [WidgetDashboardBarChoice: DisplayRepresentation] {
+        [
+            .dayProgress: DisplayRepresentation(title: "Прогресс дня"),
+            .yearProgress: DisplayRepresentation(title: "Прогресс года"),
+            .battery: DisplayRepresentation(title: "Батарея"),
+            .hidden: DisplayRepresentation(title: "Скрыть")
+        ]
+    }
+
+    var toSettingsMode: ClockSettings.DashboardBarMode {
+        switch self {
+        case .dayProgress: return .dayProgress
+        case .yearProgress: return .yearProgress
+        case .battery: return .battery
+        case .hidden: return .hidden
+        }
+    }
+}
+
+struct CarbonDashboardConfigIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Настройки CarbonClock Дашборд"
+    static var description = IntentDescription("Часы, дата, погода Open-Meteo и полоса прогресса.")
+
+    @Parameter(title: "Город для погоды", default: "")
+    var city: String
+
+    @Parameter(title: "Нижняя полоса", default: .dayProgress)
+    var bottomBar: WidgetDashboardBarChoice
+
+    @Parameter(title: "Режим фона", default: .auto)
+    var backgroundMode: WidgetBackgroundChoice
+
+    @Parameter(title: "Ссылка на фон (URL)", default: "")
+    var wallpaperURL: String
+
+    @Parameter(title: "Готовая вырезка из приложения", default: true)
+    var urlIsPreCropped: Bool
+
+    @Parameter(title: "Позиция на экране", default: .auto)
+    var position: WidgetPositionChoice
+
+    @Parameter(title: "Размер иконок", default: .standard)
+    var iconLayout: WidgetIconLayoutChoice
+
+    @Parameter(title: "Смещение по вертикали (px)", default: 0)
+    var offsetY: Int
+
+    @Parameter(title: "Прозрачность цифр (%)", default: 90)
+    var opacityPercent: Int
+
+    @Parameter(title: "Нахлёст цифр (%)", default: 12)
+    var overlapPercent: Int
+
+    @Parameter(title: "Размер цифр (%)", default: 100)
+    var fontScalePercent: Int
+
+    @Parameter(title: "24-часовой формат", default: true)
+    var use24Hour: Bool
+}

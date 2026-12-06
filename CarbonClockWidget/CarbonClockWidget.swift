@@ -168,5 +168,6 @@ struct CarbonClockWidget: Widget {
 struct CarbonClockWidgetBundle: WidgetBundle {
     var body: some Widget {
         CarbonClockWidget()
+        CarbonDashboardWidget()
     }
 }
