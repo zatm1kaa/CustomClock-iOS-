@@ -31,26 +31,33 @@ enum WallpaperCropper {
         return savedOriginal && cropped
     }
 
+    /// Crops a single position slice from any screenshot image.
+    static func cropSingle(
+        from rawImage: UIImage,
+        position: ClockSettings.WidgetPosition,
+        settings: ClockSettings
+    ) -> UIImage? {
+        let upright = normalizedUpImage(rawImage)
+        guard let cgImage = upright.cgImage else { return nil }
+        let rect = cropRect(
+            imageWidth: CGFloat(cgImage.width),
+            imageHeight: CGFloat(cgImage.height),
+            position: position,
+            settings: settings
+        )
+        guard let croppedCG = cgImage.cropping(to: rect) else { return nil }
+        return UIImage(cgImage: croppedCG, scale: 1.0, orientation: .up)
+    }
+
     /// Re-crops all 3 positions from an already-normalized upright image using updated alignment settings.
     @discardableResult
     static func recropAllPositions(from uprightImage: UIImage, settings: ClockSettings) -> Bool {
-        guard let cgImage = uprightImage.cgImage else { return false }
-        let pixelWidth = CGFloat(cgImage.width)
-        let pixelHeight = CGFloat(cgImage.height)
-
         var allSucceeded = true
         for position in ClockSettings.WidgetPosition.allCases {
-            let rect = cropRect(
-                imageWidth: pixelWidth,
-                imageHeight: pixelHeight,
-                position: position,
-                settings: settings
-            )
-            guard let croppedCG = cgImage.cropping(to: rect) else {
+            guard let croppedUI = cropSingle(from: uprightImage, position: position, settings: settings) else {
                 allSucceeded = false
                 continue
             }
-            let croppedUI = UIImage(cgImage: croppedCG, scale: 1.0, orientation: .up)
             let targetURL = AppGroupResolver.cropFileURL(for: position)
             if !AppGroupResolver.saveJPEG(croppedUI, to: targetURL, quality: 0.90) {
                 allSucceeded = false

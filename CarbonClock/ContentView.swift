@@ -12,6 +12,10 @@ struct ContentView: View {
     @State private var statusBanner: String?
     @State private var showFineTuning = false
     @State private var recropTask: Task<Void, Never>?
+    @State private var isUploadingToCatbox = false
+    @State private var uploadedWallpaperURL: String?
+    @State private var uploadError: String?
+    @State private var showFreeAppleIDDisclosure = false
 
     private let cardBackground = Color(white: 0.10)
     private let cardBorder = Color.white.opacity(0.08)
@@ -24,6 +28,7 @@ struct ContentView: View {
                     backgroundSection
                     clockStyleSection
                     fineTuningSection
+                    freeAppleIDSection
                     applySection
                 }
                 .padding(.horizontal, 16)
@@ -259,6 +264,112 @@ struct ContentView: View {
         )
     }
 
+    @ViewBuilder
+    private var freeAppleIDSection: some View {
+        if AppGroupResolver.isAppGroupAvailable {
+            DisclosureGroup(isExpanded: $showFreeAppleIDDisclosure) {
+                freeAppleIDContent
+                    .padding(.top, 8)
+            } label: {
+                Text("Для бесплатного Apple ID (Sideloadly / SideStore)")
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+            }
+            .tint(.white)
+            .padding(16)
+            .background(cardBackground, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(cardBorder, lineWidth: 1)
+            )
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Для бесплатного Apple ID (Sideloadly / SideStore)")
+                    .font(.headline)
+                freeAppleIDContent
+            }
+            .padding(16)
+            .background(cardBackground, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(Color.orange.opacity(0.35), lineWidth: 1)
+            )
+        }
+    }
+
+    private var freeAppleIDContent: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("На бесплатном Apple ID iOS отключает общий App Group, поэтому виджет не видит файлы приложения напрямую. Загрузи готовую вырезку в 1 тап на catbox.moe, зажми виджет → «Изменить виджет» → вставь ссылку в «Ссылка на фон (URL)».")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Button {
+                Task {
+                    await uploadCurrentCropToCatbox()
+                }
+            } label: {
+                HStack(spacing: 10) {
+                    if isUploadingToCatbox {
+                        ProgressView()
+                            .tint(.white)
+                    } else {
+                        Image(systemName: "icloud.and.arrow.up")
+                            .font(.body.weight(.semibold))
+                    }
+                    Text(isUploadingToCatbox ? "Загрузка на catbox.moe..." : "Получить ссылку на вырезку (catbox.moe)")
+                        .font(.subheadline.weight(.semibold))
+                    Spacer()
+                }
+                .padding(14)
+                .background(
+                    Color.white.opacity((previewImage == nil || isUploadingToCatbox) ? 0.04 : 0.12),
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                )
+            }
+            .buttonStyle(.plain)
+            .disabled(previewImage == nil || isUploadingToCatbox)
+
+            if let uploadedWallpaperURL {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(uploadedWallpaperURL)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.white)
+                        .textSelection(.enabled)
+                        .lineLimit(2)
+
+                    Button {
+                        UIPasteboard.general.string = uploadedWallpaperURL
+                        let generator = UINotificationFeedbackGenerator()
+                        generator.notificationOccurred(.success)
+                        showConfirmation("Ссылка скопирована")
+                    } label: {
+                        Label("Скопировать", systemImage: "doc.on.doc")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(Color.white.opacity(0.14), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+
+            if let uploadError {
+                Text(uploadError)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+
+            Text(
+                "Текущие значения для «Изменить виджет»: Прозрачность: \(Int((settings.opacity * 100).rounded()))% • Нахлёст: \(Int((settings.overlap * 100).rounded()))% • Размер: \(Int((settings.fontScale * 100).rounded()))%"
+            )
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        }
+    }
+
     private var applySection: some View {
         VStack(spacing: 10) {
             Button {
@@ -290,7 +401,7 @@ struct ContentView: View {
                 Text(
                     AppGroupResolver.isAppGroupAvailable
                     ? "App Group активен (\(AppGroupResolver.resolvedGroupID ?? ""))"
-                    : "App Group недоступен — проверь подпись расширений в SideStore/Sideloadly"
+                    : "App Group отключён (бесплатный Apple ID) — используй ссылку на фон выше"
                 )
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -395,6 +506,31 @@ struct ContentView: View {
         let generator = UINotificationFeedbackGenerator()
         generator.notificationOccurred(.success)
         showConfirmation("Виджет обновлён")
+    }
+
+    private func uploadCurrentCropToCatbox() async {
+        guard let currentCrop = previewImage else { return }
+        await MainActor.run {
+            isUploadingToCatbox = true
+            uploadError = nil
+        }
+
+        do {
+            let url = try await RemoteWallpaperFetcher.uploadToCatbox(image: currentCrop)
+            await MainActor.run {
+                uploadedWallpaperURL = url
+                UIPasteboard.general.string = url
+                isUploadingToCatbox = false
+                let generator = UINotificationFeedbackGenerator()
+                generator.notificationOccurred(.success)
+                showConfirmation("Ссылка скопирована! Вставь её в «Изменить виджет»")
+            }
+        } catch {
+            await MainActor.run {
+                isUploadingToCatbox = false
+                uploadError = error.localizedDescription
+            }
+        }
     }
 
     private func showConfirmation(_ message: String) {
