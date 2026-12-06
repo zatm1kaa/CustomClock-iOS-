@@ -69,7 +69,6 @@ enum RemoteWallpaperFetcher {
 
     static func loadOrFetchForWidget(
         urlString: String,
-        isPreCropped: Bool,
         position: ClockSettings.WidgetPosition,
         settings: ClockSettings
     ) async -> UIImage? {
@@ -82,49 +81,41 @@ enum RemoteWallpaperFetcher {
 
         let cacheDir = widgetCacheDirectory()
         let hash = sha256Hex(trimmed)
-
-        if isPreCropped {
-            let cachedURL = cacheDir.appendingPathComponent("pre_\(hash).jpg")
-            if let existing = UIImage(contentsOfFile: cachedURL.path) {
-                return existing
-            }
-            guard let downloaded = await downloadImage(from: url) else {
-                return nil
-            }
-            let safeImage = downscaleIfNeeded(downloaded, maxDimension: 1600)
-            _ = saveJPEG(safeImage, to: cachedURL, quality: 0.88)
-            return safeImage
-        } else {
-            let offsetYInt = Int(settings.offsetY.rounded())
-            let cropKey = "crop_\(hash)_\(position.rawValue)_\(settings.iconLayoutMode.rawValue)_\(offsetYInt).jpg"
-            let croppedURL = cacheDir.appendingPathComponent(cropKey)
-            if let existingCrop = UIImage(contentsOfFile: croppedURL.path) {
-                return existingCrop
-            }
-
-            let rawURL = cacheDir.appendingPathComponent("raw_\(hash).jpg")
-            let rawImage: UIImage
-            if let cachedRaw = UIImage(contentsOfFile: rawURL.path) {
-                rawImage = cachedRaw
-            } else if let downloaded = await downloadImage(from: url) {
-                let upright = WallpaperCropper.normalizedUpImage(downloaded)
-                _ = saveJPEG(upright, to: rawURL, quality: 0.90)
-                rawImage = upright
-            } else {
-                return nil
-            }
-
-            guard let cropped = WallpaperCropper.cropSingle(
-                from: rawImage,
-                position: position,
-                settings: settings
-            ) else {
-                return nil
-            }
-            let safeCrop = downscaleIfNeeded(cropped, maxDimension: 1600)
-            _ = saveJPEG(safeCrop, to: croppedURL, quality: 0.88)
-            return safeCrop
+        let finalURL = cacheDir.appendingPathComponent("img_\(hash)_\(position.rawValue).jpg")
+        if let existing = UIImage(contentsOfFile: finalURL.path) {
+            return existing
         }
+
+        let rawURL = cacheDir.appendingPathComponent("raw_\(hash).jpg")
+        let rawImage: UIImage
+        if let cachedRaw = UIImage(contentsOfFile: rawURL.path) {
+            rawImage = cachedRaw
+        } else if let downloaded = await downloadImage(from: url) {
+            let upright = WallpaperCropper.normalizedUpImage(downloaded)
+            _ = saveJPEG(upright, to: rawURL, quality: 0.90)
+            rawImage = upright
+        } else {
+            return nil
+        }
+
+        let resultImage: UIImage
+        if rawImage.size.width > rawImage.size.height {
+            // Pre-cropped wide medium widget slice uploaded from the app.
+            resultImage = rawImage
+        } else if let cropped = WallpaperCropper.cropSingle(
+            from: rawImage,
+            position: position,
+            settings: settings
+        ) {
+            // Full portrait iPhone screenshot: auto-crop for the requested position.
+            resultImage = cropped
+        } else {
+            resultImage = rawImage
+        }
+
+        let safeImage = downscaleIfNeeded(resultImage, maxDimension: 1600)
+        _ = saveJPEG(safeImage, to: finalURL, quality: 0.88)
+        return safeImage
     }
 
     private static func widgetCacheDirectory() -> URL {

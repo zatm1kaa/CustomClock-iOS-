@@ -73,8 +73,6 @@ struct CarbonClockProvider: AppIntentTimelineProvider {
             effectiveSettings.overlap = Double(min(24, max(2, configuration.overlapPercent))) / 100.0
             effectiveSettings.fontScale = Double(min(118, max(75, configuration.fontScalePercent))) / 100.0
             effectiveSettings.use24Hour = configuration.use24Hour
-            effectiveSettings.iconLayoutMode = configuration.iconLayout.toSettingsMode
-            effectiveSettings.offsetY = Double(min(140, max(-140, configuration.offsetY)))
         }
 
         let position = configuration.position.resolvedPosition(defaultPosition: effectiveSettings.selectedPosition)
@@ -87,7 +85,6 @@ struct CarbonClockProvider: AppIntentTimelineProvider {
             effectiveSettings.backgroundMode = .wallpaper
             image = await RemoteWallpaperFetcher.loadOrFetchForWidget(
                 urlString: trimmedURL,
-                isPreCropped: configuration.urlIsPreCropped,
                 position: position,
                 settings: effectiveSettings
             )

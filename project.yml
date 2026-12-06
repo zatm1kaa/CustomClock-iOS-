@@ -26,8 +26,8 @@ targets:
         CODE_SIGN_ENTITLEMENTS: CarbonClock/CarbonClock.entitlements
         INFOPLIST_FILE: CarbonClock/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.4"
+        CURRENT_PROJECT_VERSION: "4"
     dependencies:
       - target: CarbonClockWidget
         embed: true
@@ -43,8 +43,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.carbonclock.app.widget
         CODE_SIGN_ENTITLEMENTS: CarbonClockWidget/CarbonClockWidget.entitlements
         INFOPLIST_FILE: CarbonClockWidget/Info.plist
-        MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.4"
+        CURRENT_PROJECT_VERSION: "4"
 
 schemes:
   CarbonClock:
