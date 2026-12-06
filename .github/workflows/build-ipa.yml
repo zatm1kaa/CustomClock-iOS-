@@ -1,0 +1,63 @@
+name: Build CarbonClock IPA
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned Release app
+        run: |
+          xcodebuild \
+            -project CarbonClock.xcodeproj \
+            -scheme CarbonClock \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+      - name: Verify widget extension & package IPA
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/CarbonClock.app"
+          APPEX_PATH="$APP_PATH/PlugIns/CarbonClockWidget.appex"
+
+          if [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: $APP_PATH not found!"
+            exit 1
+          fi
+
+          if [ ! -d "$APPEX_PATH" ]; then
+            echo "ERROR: Widget extension $APPEX_PATH not embedded!"
+            exit 1
+          fi
+
+          rm -rf Payload CarbonClock.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r -9 CarbonClock.ipa Payload
+
+      - name: Upload CarbonClock.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CarbonClock-ipa
+          path: CarbonClock.ipa
+          retention-days: 30
